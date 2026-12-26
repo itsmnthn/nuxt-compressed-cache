@@ -2,17 +2,17 @@
   "name": "nuxt-compressed-cache",
   "type": "module",
   "version": "0.2.0",
-  "packageManager": "pnpm@12.15.0",
+  "packageManager": "pnpm@12.31.0",
   "description": "Serve Nuxt and Nitro route rules from pre-compressed (brotli/gzip) cached copies, with stale-while-revalidate",
   "author": "Manthankumar Satani",
   "license": "MIT",
   "keywords": [
+    "brotli",
+    "cache",
+    "gzip",
+    "nitro",
     "nuxt",
     "nuxt-module",
-    "nitro",
-    "cache",
-    "brotli",
-    "gzip",
     "swr"
   ],
   "imports": {
@@ -49,11 +49,14 @@
   "files": [
     "dist"
   ],
+  "publishConfig": {
+    "imports": {}
+  },
   "scripts": {
-    "prepack": "nuxt-module-build build",
+    "prepack": "tsdown",
     "dev": "nuxt dev playground",
     "dev:build": "nuxt build playground",
-    "dev:prepare": "nuxt-module-build build --stub && nuxt-module-build prepare && nuxt prepare playground",
+    "dev:prepare": "nuxt-module-build prepare && tsdown && nuxt prepare playground",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "test": "vitest run",
@@ -62,8 +65,8 @@
     "release": "pnpm lint && pnpm test && pnpm test:types && pnpm prepack && changelogen --release && pnpm publish && git push --follow-tags"
   },
   "peerDependencies": {
-    "nitro": "^3.0.261029-rc",
-    "nuxt": ">=5.0.0-2610292241-bc2bef7"
+    "nitro": "^3.0.0",
+    "nuxt": "^5.0.0-alpha.0"
   },
   "peerDependenciesMeta": {
     "nitro": {
@@ -74,27 +77,29 @@
     }
   },
   "devDependencies": {
-    "@antfu/eslint-config": "9.5.1",
-    "@nuxt/cli": "3.37.0",
-    "@nuxt/module-builder": "1.0.3",
-    "@nuxt/test-utils": "4.3.4",
-    "@types/node": "24.19.2",
-    "changelogen": "0.6.2",
-    "eslint": "10.13.0",
-    "nitro": "3.0.261029-rc",
-    "nuxt": "npm:nuxt-nightly@5.0.0-2610292252-da55a91",
-    "rolldown": "1.2.16",
+    "@antfu/eslint-config": "^10.0.0",
+    "@nuxt/cli": "^4.2.0",
+    "@nuxt/module-builder": "^2.0.0-alpha.2",
+    "@nuxt/test-utils": "^4.5.0",
+    "@types/node": "26.6.12",
+    "changelogen": "^0.6.2",
+    "eslint": "^10.17.0",
+    "nitro": "^3.0.26122300",
+    "nuxt": "^5.0.0-alpha.1",
+    "rolldown": "^1.6.0",
+    "tsdown": "^0.23.12",
     "typescript": "6.0.2",
-    "unbuild": "^3.6.1",
-    "unstorage": "2.0.0-beta.0",
-    "vitest": "5.0.5",
-    "vue": "3.5.44"
+    "unstorage": "^2.0.0-beta.0",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.48",
+    "vue-router": "^5.5.1"
   },
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.15.0",
+      "version": "12.31.0",
       "onFail": "download"
     }
   }
 }
+

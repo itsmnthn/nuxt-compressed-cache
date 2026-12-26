@@ -2,7 +2,9 @@
 const route = useRoute('blog-slug')
 
 const { data: post } = await useAsyncData(`post-${route.params.slug}`, () => Promise.resolve(
-  route.params.slug === 'missing' ? undefined : { title: `Post ${route.params.slug}` },
+  route.params.slug === 'missing'
+    ? undefined
+    : { title: `Post ${route.params.slug}` },
 ))
 
 if (!post.value) {

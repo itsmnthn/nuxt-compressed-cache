@@ -8,7 +8,11 @@ describe('scheduled cleanup by route rule expiry in a built app', async () => {
     // Nitro skips scheduling when Vitest's TEST flag is set.
     env: { TEST: '' },
     nuxtConfig: {
-      routeRules: { '/blog/**': { compressedCache: { maxAge: 3 } } },
+      routeRules: {
+        '/blog/**': {
+          compressedCache: { maxAge: 3 },
+        },
+      },
       compressedCache: {
         prefix: 'cleanup-expiry-test',
         cleanup: { schedule: '* * * * * *' },
