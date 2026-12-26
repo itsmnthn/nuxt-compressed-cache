@@ -1,6 +1,30 @@
 # Changelog
 
 
+## v0.3.0
+
+[compare changes](https://github.com/itsmnthn/nuxt-compressed-cache/compare/v0.2.0...v0.3.0)
+
+### 🚀 Enhancements
+
+- **cleanup:** Prune in steady batches without listing the whole cache ([1e17954](https://github.com/itsmnthn/nuxt-compressed-cache/commit/1e17954))
+
+### 📦 Build
+
+- ⚠️  Upgrade to module-builder v2 with tsdown ([7e59e41](https://github.com/itsmnthn/nuxt-compressed-cache/commit/7e59e41))
+
+### 🎨 Styles
+
+- Remove extra blank line in package.json ([6279157](https://github.com/itsmnthn/nuxt-compressed-cache/commit/6279157))
+
+#### ⚠️ Breaking Changes
+
+- ⚠️  Upgrade to module-builder v2 with tsdown ([7e59e41](https://github.com/itsmnthn/nuxt-compressed-cache/commit/7e59e41))
+
+### ❤️ Contributors
+
+- Manthankumar Satani <satanimanthan@gmail.com>
+
 ## v0.2.0
 
 [compare changes](https://github.com/itsmnthn/nuxt-compressed-cache/compare/v0.1.2...v0.2.0)
