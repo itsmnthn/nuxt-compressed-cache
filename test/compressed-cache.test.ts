@@ -17,14 +17,22 @@ const storage = {
     items.set(key, value)
     ttls.set(key, opts?.ttl)
   },
-  getKeys: async (base: string) => [...items.keys()].filter(key => key.startsWith(base)),
+  getKeys: async (base: string) => [
+    ...items.keys(),
+  ].filter(key => key.startsWith(base)),
   removeItem: async (key: string) => void items.delete(key),
+  getMount: () => ({
+    base: '',
+    driver: { name: 'memory' },
+  }),
 }
 const app = { current: undefined as H3App | undefined }
 /** Background re-renders, awaited after each test so none writes into the next one's storage. */
 const background: Promise<Response>[] = []
 
-vi.mock('nitro/kv', () => ({ useKV: () => storage }))
+vi.mock('nitro/kv', () => ({
+  useKV: () => storage,
+}))
 vi.mock('nitro/app', () => ({
   serverFetch: (url: URL, init: RequestInit) => {
     const response = Promise.resolve(app.current!.fetch(new Request(url, init)))
@@ -61,7 +69,14 @@ describe('compressed cache', () => {
 
     const { defineCompressedCache } = await import('#src/runtime/compressed-cache')
     app.current = new H3({ silent: true })
-    app.current.use(defineCompressedCache({ rule: ({ pathname }) => pathname.startsWith('/blog/') ? rule : undefined, encodings, version, stripQuery }))
+    app.current.use(defineCompressedCache({
+      rule: ({ pathname }) => pathname.startsWith('/blog/')
+        ? rule
+        : undefined,
+      encodings,
+      version,
+      stripQuery,
+    }))
     app.current.get('/blog/:slug', async (event) => {
       renders++
       await new Promise(resolve => setTimeout(resolve, 5))
@@ -132,9 +147,15 @@ describe('compressed cache', () => {
     ]
 
     for (const [acceptEncoding, expected] of cases) {
-      const response = await get('/blog/respect', acceptEncoding ? { 'accept-encoding': acceptEncoding } : {})
+      const response = await get('/blog/respect', acceptEncoding
+        ? { 'accept-encoding': acceptEncoding }
+        : {})
       const bytes = new Uint8Array(await response.arrayBuffer())
-      const text = expected === 'br' ? brotliDecompressSync(bytes) : expected === 'gzip' ? gunzipSync(bytes) : bytes
+      const text = expected === 'br'
+        ? brotliDecompressSync(bytes)
+        : expected === 'gzip'
+          ? gunzipSync(bytes)
+          : bytes
 
       expect(response.headers.get('content-encoding'), acceptEncoding).toBe(expected)
       expect(new TextDecoder().decode(text), acceptEncoding).toBe(PAGE)
@@ -220,7 +241,9 @@ describe('compressed cache', () => {
   })
 
   it('serves a miss that arrives during a background revalidation from its result', async () => {
-    await createApp({ rule: { maxAge: 60, staleMaxAge: 10 } })
+    await createApp({
+      rule: { maxAge: 60, staleMaxAge: 10 },
+    })
     await get('/blog/race')
     vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 65_000)
     expect((await get('/blog/race')).headers.get('x-cache')).toBe('STALE')
@@ -259,7 +282,9 @@ describe('compressed cache', () => {
 
   it('treats a partially written variant as a miss', async () => {
     await get('/blog/partial')
-    const key = [...items.keys()].find(name => name.endsWith(':br'))!
+    const key = [
+      ...items.keys(),
+    ].find(name => name.endsWith(':br'))!
     items.set(key, new Uint8Array(3))
 
     const response = await get('/blog/partial')
@@ -268,9 +293,13 @@ describe('compressed cache', () => {
   })
 
   it('stores only the configured copy and converts for other clients', async () => {
-    await createApp({ encodings: ['br'] })
+    await createApp({
+      encodings: ['br'],
+    })
     await get('/blog/onlybr')
-    expect([...items.keys()].some(name => name.endsWith(':gz'))).toBe(false)
+    expect([
+      ...items.keys(),
+    ].some(name => name.endsWith(':gz'))).toBe(false)
 
     const gzipped = await get('/blog/onlybr', { 'accept-encoding': 'gzip' })
     expect(gzipped.headers.get('x-cache')).toBe('HIT')
@@ -280,7 +309,9 @@ describe('compressed cache', () => {
     const plain = await get('/blog/onlybr', {})
     expect(await plain.text()).toBe(PAGE)
 
-    await createApp({ encodings: ['gzip'] })
+    await createApp({
+      encodings: ['gzip'],
+    })
     await get('/blog/onlygz', { 'accept-encoding': 'gzip' })
     const both = await get('/blog/onlygz', { 'accept-encoding': 'br, gzip' })
     expect(both.headers.get('content-encoding')).toBe('gzip')
@@ -292,9 +323,13 @@ describe('compressed cache', () => {
   })
 
   it('limits stale serving with staleMaxAge and sets a storage TTL', async () => {
-    await createApp({ rule: { maxAge: 60, staleMaxAge: 30 } })
+    await createApp({
+      rule: { maxAge: 60, staleMaxAge: 30 },
+    })
     await get('/blog/window')
-    expect([...ttls.values()].every(ttl => ttl === 90)).toBe(true)
+    expect([
+      ...ttls.values(),
+    ].every(ttl => ttl === 90)).toBe(true)
     const now = Date.now()
 
     vi.spyOn(Date, 'now').mockReturnValue(now + 80_000)
@@ -308,7 +343,9 @@ describe('compressed cache', () => {
   })
 
   it('waits for a fresh render with staleMaxAge 0', async () => {
-    await createApp({ rule: { maxAge: 60, staleMaxAge: 0 } })
+    await createApp({
+      rule: { maxAge: 60, staleMaxAge: 0 },
+    })
     await get('/blog/nostale')
     vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000)
 
@@ -358,7 +395,9 @@ describe('compressed cache', () => {
 
   it('re-renders outdated entries before sending them with staleMaxAge 0', async () => {
     const { expireCompressedCache } = await import('#src/runtime/compressed-cache')
-    await createApp({ rule: { maxAge: 60, staleMaxAge: 0 } })
+    await createApp({
+      rule: { maxAge: 60, staleMaxAge: 0 },
+    })
     await get('/blog/strict')
     await expireCompressedCache({ path: '/blog/strict' })
 
@@ -414,7 +453,12 @@ describe('compressed cache', () => {
   })
 
   it('keys allowed query params, in any order, and strips the rest', async () => {
-    await createApp({ rule: { maxAge: 60, allowQuery: ['page', 'sort'] } })
+    await createApp({
+      rule: {
+        maxAge: 60,
+        allowQuery: ['page', 'sort'],
+      },
+    })
 
     expect((await get('/blog/list?page=2&sort=new')).headers.get('x-cache')).toBe('MISS')
     expect((await get('/blog/list?sort=new&page=2')).headers.get('x-cache')).toBe('HIT')
@@ -425,8 +469,12 @@ describe('compressed cache', () => {
   })
 
   it('skips the cache for unknown query params even when an entry exists', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await createApp({ rule: { maxAge: 60, allowQuery: ['page'] } })
+    await createApp({
+      rule: {
+        maxAge: 60,
+        allowQuery: ['page'],
+      },
+    })
     await get('/blog/list')
     await get('/blog/list?page=2')
 
@@ -440,7 +488,12 @@ describe('compressed cache', () => {
   })
 
   it('serves stripped query params from an existing entry without storing a miss', async () => {
-    await createApp({ rule: { maxAge: 60, stripQuery: ['tab'] } })
+    await createApp({
+      rule: {
+        maxAge: 60,
+        stripQuery: ['tab'],
+      },
+    })
     await get('/blog/list')
 
     expect((await get('/blog/list?tab=1')).headers.get('x-cache')).toBe('HIT')
@@ -451,18 +504,21 @@ describe('compressed cache', () => {
   })
 
   it('strips the default tracking params, matching `utm_*` by prefix', async () => {
-    const info = vi.spyOn(console, 'warn').mockImplementation(() => {})
     await createApp()
     await get('/blog/list')
 
     expect((await get('/blog/list?utm_source=x&utm_campaign=y&fbclid=1&gclid=2&ref=z')).headers.get('x-cache')).toBe('HIT')
     expect((await get('/blog/list?utm=x')).headers.get('x-cache')).toBeNull()
-    expect(info).toHaveBeenCalledTimes(1)
   })
 
   it('combines the module and rule stripQuery lists', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await createApp({ stripQuery: ['tab'], rule: { maxAge: 60, stripQuery: ['view'] } })
+    await createApp({
+      stripQuery: ['tab'],
+      rule: {
+        maxAge: 60,
+        stripQuery: ['view'],
+      },
+    })
     await get('/blog/list')
 
     expect((await get('/blog/list?tab=1&view=grid')).headers.get('x-cache')).toBe('HIT')
@@ -470,20 +526,13 @@ describe('compressed cache', () => {
     expect((await get('/blog/list?utm_source=x')).headers.get('x-cache')).toBeNull()
   })
 
-  it('logs each unknown query param name once', async () => {
-    const info = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await createApp()
-
-    await get('/blog/a?q=1')
-    await get('/blog/b?q=2')
-    await get('/blog/a?q=1&sort=new')
-    expect(info).toHaveBeenCalledTimes(2)
-    expect(info.mock.calls[0]![0]).toContain('/blog/a skipped the cache: query param "q" isn\'t configured')
-    expect(info.mock.calls[1]![0]).toContain('query param "sort"')
-  })
-
   it('skips the cache for requests with a bypass cookie', async () => {
-    await createApp({ rule: { maxAge: 60, bypassCookies: ['session'] } })
+    await createApp({
+      rule: {
+        maxAge: 60,
+        bypassCookies: ['session'],
+      },
+    })
     await get('/blog/me')
 
     const loggedIn = await get('/blog/me', { 'accept-encoding': 'br', 'cookie': 'theme=dark; session=abc' })
@@ -524,7 +573,9 @@ describe('compressed cache', () => {
 
   it('prunes entries past their maxAge and staleMaxAge by default', async () => {
     const { pruneCompressedCache } = await import('#src/runtime/compressed-cache')
-    await createApp({ rule: { maxAge: 60, staleMaxAge: 30 } })
+    await createApp({
+      rule: { maxAge: 60, staleMaxAge: 30 },
+    })
     const now = Date.now()
     vi.spyOn(Date, 'now').mockReturnValue(now - 100_000)
     await get('/blog/expired')
@@ -532,7 +583,9 @@ describe('compressed cache', () => {
     await get('/blog/still-stale')
     vi.spyOn(Date, 'now').mockReturnValue(now)
 
-    expect(await pruneCompressedCache({ rule: () => ({ maxAge: 60, staleMaxAge: 30 }) })).toBe(1)
+    expect(await pruneCompressedCache({
+      rule: () => ({ maxAge: 60, staleMaxAge: 30 }),
+    })).toBe(1)
     expect((await get('/blog/still-stale')).headers.get('x-cache')).toBe('STALE')
     expect((await get('/blog/expired')).headers.get('x-cache')).toBe('MISS')
   })
@@ -546,7 +599,9 @@ describe('compressed cache', () => {
     await get('/blog/fresh')
     vi.spyOn(Date, 'now').mockReturnValue(now)
 
-    expect(await pruneCompressedCache({ rule: () => ({ maxAge: 60 }) })).toBe(1)
+    expect(await pruneCompressedCache({
+      rule: () => ({ maxAge: 60 }),
+    })).toBe(1)
     expect((await get('/blog/fresh')).headers.get('x-cache')).toBe('HIT')
   })
 
@@ -561,10 +616,17 @@ describe('compressed cache', () => {
     await get('/blog/uncached')
     vi.spyOn(Date, 'now').mockReturnValue(now)
 
-    const rules: Record<string, CompressedCacheRule> = { '/blog/shortened': { maxAge: 10 }, '/blog/kept': { maxAge: 60 } }
-    expect(await pruneCompressedCache({ rule: ({ pathname }) => rules[pathname] })).toBe(3)
+    const rules: Record<string, CompressedCacheRule> = {
+      '/blog/shortened': { maxAge: 10 },
+      '/blog/kept': { maxAge: 60 },
+    }
+    expect(await pruneCompressedCache({
+      rule: ({ pathname }) => rules[pathname],
+    })).toBe(3)
     expect((await get('/blog/kept')).headers.get('x-cache')).toBe('HIT')
-    expect([...items.keys()].filter(key => key.endsWith(':meta'))).toHaveLength(1)
+    expect([
+      ...items.keys(),
+    ].filter(key => key.endsWith(':meta'))).toHaveLength(1)
   })
 
   it('prunes entries rendered before the given age, by their own render time', async () => {
@@ -576,7 +638,9 @@ describe('compressed cache', () => {
     await get('/blog/recent')
 
     expect(await pruneCompressedCache({ olderThan: 30 })).toBe(1)
-    expect([...items.keys()].filter(key => key.endsWith(':meta'))).toHaveLength(1)
+    expect([
+      ...items.keys(),
+    ].filter(key => key.endsWith(':meta'))).toHaveLength(1)
     expect((await get('/blog/old')).headers.get('x-cache')).toBe('MISS')
     expect((await get('/blog/recent')).headers.get('x-cache')).toBe('HIT')
     expect(await pruneCompressedCache({ olderThan: 30 })).toBe(0)

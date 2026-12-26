@@ -1,5 +1,5 @@
 import type { KVMounts, NitroConfig, NitroModule } from 'nitro/types'
-import type { CompressedCacheConfig, CompressedCacheRule } from './runtime/compressed-cache.js'
+import type { CompressedCacheBatch, CompressedCacheConfig, CompressedCacheRule } from './runtime/compressed-cache.js'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
@@ -11,7 +11,7 @@ export interface CompressedCacheModuleOptions extends Omit<CompressedCacheConfig
   /** Treat entries from a previous build as stale, so they re-render after a deploy that keeps the storage. */
   invalidateOnBuild?: boolean
   /** Enable scheduled pruning, daily at 04:00 by default, of entries past their route rule's `maxAge` and `staleMaxAge`. */
-  cleanup?: boolean | {
+  cleanup?: boolean | CompressedCacheBatch & {
     /** Cron expression for Nitro's task runner. */
     schedule?: string
     /** Remove entries rendered more than this many seconds ago, instead of when they expire. */
@@ -47,7 +47,9 @@ export function configureCompressedCache({ nitro, runtimeConfig, buildId, option
   buildId?: string
   options: CompressedCacheModuleOptions
 }): void {
-  const { schedule = '0 4 * * *', olderThan } = typeof cleanup === 'object' ? cleanup : {}
+  const { schedule = '0 4 * * *', ...pruning } = typeof cleanup === 'object'
+    ? cleanup
+    : {}
 
   const mounts = Object.keys(kv ?? {})
   if (!storage && mounts.length > 1) {
@@ -55,7 +57,10 @@ export function configureCompressedCache({ nitro, runtimeConfig, buildId, option
   }
   const mount = storage ?? mounts[0] ?? 'cache'
   if (kv) {
-    nitro.kv = { ...nitro.kv, ...kv }
+    nitro.kv = {
+      ...nitro.kv,
+      ...kv,
+    }
   }
   // generated runtime config types come from the first run, so they cannot follow optional options
   runtimeConfig.compressedCache = {
@@ -63,18 +68,31 @@ export function configureCompressedCache({ nitro, runtimeConfig, buildId, option
     encodings,
     storage: mount,
     version: invalidateOnBuild ? buildId : undefined,
-    // runtime config turns an `undefined` value into `''`, so an unset `olderThan` is left out
-    cleanup: cleanup ? (olderThan === undefined ? {} : { olderThan }) : false,
+    // runtime config turns an `undefined` value into `''`, so unset options are left out
+    cleanup: cleanup
+      ? Object.fromEntries(Object.entries(pruning).filter(([, value]) => value !== undefined))
+      : false,
   }
 
   if (cleanup) {
     nitro.experimental ||= {}
     nitro.experimental.tasks = true
     nitro.tasks ||= {}
-    nitro.tasks['compressed-cache:prune'] = { handler: runtimePath('tasks/prune') }
+    nitro.tasks['compressed-cache:prune'] = {
+      handler: runtimePath('tasks/prune'),
+    }
     nitro.scheduledTasks ||= {}
     const scheduled = nitro.scheduledTasks[schedule]
-    nitro.scheduledTasks[schedule] = [...new Set([...(Array.isArray(scheduled) ? scheduled : scheduled ? [scheduled] : []), 'compressed-cache:prune'])]
+    nitro.scheduledTasks[schedule] = [
+      ...new Set([
+        ...(Array.isArray(scheduled)
+          ? scheduled
+          : scheduled
+            ? [scheduled]
+            : []),
+        'compressed-cache:prune',
+      ]),
+    ]
   }
 }
 
@@ -90,12 +108,26 @@ export default function compressedCache(options: CompressedCacheModuleOptions = 
         nitro: nitro.options,
         runtimeConfig: nitro.options.runtimeConfig,
         buildId: randomUUID(),
-        options: { ...defaults, ...options, stripQuery: [...defaults.stripQuery, ...(options.stripQuery ?? [])] },
+        options: {
+          ...defaults,
+          ...options,
+          stripQuery: [
+            ...defaults.stripQuery,
+            ...(options.stripQuery ?? []),
+          ],
+        },
       })
-      nitro.options.handlers.push({ route: '/**', middleware: true, handler: runtimePath('middleware') })
+      nitro.options.handlers.push({
+        route: '/**',
+        middleware: true,
+        handler: runtimePath('middleware'),
+      })
       // published as files in `node_modules`, which Nitro leaves external, but they import Nitro's virtual runtime
       if (nitro.options.noExternals !== true) {
-        nitro.options.noExternals = [...(nitro.options.noExternals || []), runtimePath('')]
+        nitro.options.noExternals = [
+          ...(nitro.options.noExternals || []),
+          runtimePath(''),
+        ]
       }
     },
   }

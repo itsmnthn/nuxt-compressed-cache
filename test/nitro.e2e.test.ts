@@ -17,15 +17,29 @@ describe('nitro module in a plain Nitro app', () => {
       serverDir: '.',
       preset: 'node-server',
       compatibilityDate: '2026-10-01',
-      modules: [compressedCache({ kv: { pages: { driver: 'memory' } }, cleanup: { schedule: '* * * * * *', olderThan: 1 } })],
-      routeRules: { '/page/**': { compressedCache: { maxAge: 60 } } },
+      modules: [
+        compressedCache({
+          kv: {
+            pages: { driver: 'memory' },
+          },
+          cleanup: { schedule: '* * * * * *', olderThan: 1 },
+        }),
+      ],
+      routeRules: {
+        '/page/**': {
+          compressedCache: { maxAge: 60 },
+        },
+      },
     })
     await prepare(nitro)
     await build(nitro)
     await nitro.close()
 
     // Nitro skips scheduling when Vitest's TEST flag is set.
-    server = spawn('node', ['.output/server/index.mjs'], { cwd: rootDir, env: { ...process.env, PORT: '4873', TEST: '' } })
+    server = spawn('node', ['.output/server/index.mjs'], {
+      cwd: rootDir,
+      env: { ...process.env, PORT: '4873', TEST: '' },
+    })
     await vi.waitFor(() => fetch(url), { timeout: 10_000, interval: 100 })
   })
 
@@ -38,7 +52,9 @@ describe('nitro module in a plain Nitro app', () => {
     expect(miss.headers.get('x-cache')).toBe('MISS')
     expect(await miss.text()).toContain('/page/first')
 
-    const hit = await fetch(`${url}/page/first`, { headers: { 'accept-encoding': 'br' } })
+    const hit = await fetch(`${url}/page/first`, {
+      headers: { 'accept-encoding': 'br' },
+    })
     expect(hit.headers.get('x-cache')).toBe('HIT')
     expect(hit.headers.get('content-encoding')).toBe('br')
     expect(await hit.text()).toContain('/page/first')

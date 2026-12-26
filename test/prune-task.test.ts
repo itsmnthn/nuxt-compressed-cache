@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { parseOlderThan } from '#src/runtime/tasks/prune'
+import { parseCleanupNumber } from '#src/runtime/tasks/prune'
 
-describe('cleanup olderThan', () => {
+describe('cleanup numbers', () => {
   afterEach(() => {
     vi.restoreAllMocks()
   })
@@ -9,7 +9,7 @@ describe('cleanup olderThan', () => {
   it.each([undefined, ''])('treats %j as unset without a warning', (value) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-    expect(parseOlderThan(value)).toBeUndefined()
+    expect(parseCleanupNumber({ name: 'olderThan', value })).toBeUndefined()
     expect(warn).not.toHaveBeenCalled()
   })
 
@@ -19,17 +19,27 @@ describe('cleanup olderThan', () => {
     [0.5, 0.5],
     [0, 0],
     ['0', 0],
-  ])('reads %j as %d seconds', (value, seconds) => {
+  ])('reads %j as %d', (value, number) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-    expect(parseOlderThan(value)).toBe(seconds)
+    expect(parseCleanupNumber({ name: 'olderThan', value })).toBe(number)
     expect(warn).not.toHaveBeenCalled()
   })
 
-  it.each([-1, '-1', 'abc', ' ', Number.NaN, Number.POSITIVE_INFINITY, null, true, {}])('warns and treats %j as unset', (value) => {
+  it.each([
+    -1,
+    '-1',
+    'abc',
+    ' ',
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    null,
+    true,
+    {},
+  ])('warns and treats %j as unset', (value) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-    expect(parseOlderThan(value)).toBeUndefined()
-    expect(warn).toHaveBeenCalledOnce()
+    expect(parseCleanupNumber({ name: 'olderThan', value })).toBeUndefined()
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('cleanup.olderThan'))
   })
 })

@@ -21,7 +21,12 @@ export default defineNuxtModule<CompressedCacheModuleOptions>({
   setup(options, nuxt) {
     const resolver = createResolver(import.meta.url)
 
-    configureCompressedCache({ nitro: nuxt.options.nitro, runtimeConfig: nuxt.options.runtimeConfig, buildId: nuxt.options.buildId, options })
+    configureCompressedCache({
+      nitro: nuxt.options.nitro,
+      runtimeConfig: nuxt.options.runtimeConfig,
+      buildId: nuxt.options.buildId,
+      options,
+    })
 
     // Nuxt extracts `_payload.json` for client navigation only on routes it sees as cached (`isr` or `cache`),
     // `cache` would also turn on Nitro's own cache, while server presets ignore `isr`
@@ -36,14 +41,26 @@ export default defineNuxtModule<CompressedCacheModuleOptions>({
       }
 
       await nitro.updateConfig({
-        routeRules: { ...nitro.options.routeRules, ...Object.fromEntries(cached.map(([route, rules]) => [route, { ...rules, isr: true }])) },
+        routeRules: {
+          ...nitro.options.routeRules,
+          ...Object.fromEntries(cached.map(([route, rules]) => [
+            route,
+            { ...rules, isr: true },
+          ])),
+        },
       })
       nitro.routing.sync()
     })
 
-    addServerHandler({ middleware: true, handler: resolver.resolve('./runtime/middleware') })
+    addServerHandler({
+      middleware: true,
+      handler: resolver.resolve('./runtime/middleware'),
+    })
     addServerImports(['expireCompressedCache', 'removeCompressedCache', 'pruneCompressedCache']
-      .map(name => ({ name, from: resolver.resolve('./runtime/server-utils') })),
+      .map(name => ({
+        name,
+        from: resolver.resolve('./runtime/server-utils'),
+      })),
     )
 
     addTypeTemplate({
@@ -61,6 +78,11 @@ declare module 'nitro/types' {
 }
 export {}
 `,
-    }, { nitro: true, nuxt: true, node: true, shared: true })
+    }, {
+      nitro: true,
+      nuxt: true,
+      node: true,
+      shared: true,
+    })
   },
 })

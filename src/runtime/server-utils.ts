@@ -1,4 +1,4 @@
-import type { CompressedCacheRule } from './compressed-cache'
+import type { CompressedCacheBatch, CompressedCacheRule } from './compressed-cache'
 import { getRouteRules } from 'nitro/app'
 import { expireCompressedCache as expire, pruneCompressedCache as prune, removeCompressedCache as remove } from './compressed-cache'
 import { useCompressedCacheConfig } from './config'
@@ -22,7 +22,10 @@ function location() {
  * @returns How many entries were expired.
  */
 export function expireCompressedCache(target: Target): Promise<number> {
-  return expire({ ...location(), ...target })
+  return expire({
+    ...location(),
+    ...target,
+  })
 }
 
 /**
@@ -32,18 +35,30 @@ export function expireCompressedCache(target: Target): Promise<number> {
  * @returns How many entries were removed.
  */
 export function removeCompressedCache(target: Target): Promise<number> {
-  return remove({ ...location(), ...target })
+  return remove({
+    ...location(),
+    ...target,
+  })
 }
 
 /**
  * Deletes entries past the `maxAge` (plus `staleMaxAge` when set) of their page's current route rule,
  * and entries whose page no longer has a rule, on any storage driver.
  * Pass `olderThan` (seconds) to delete by render age instead, for example `{ olderThan: 7 * 24 * 60 * 60 }`.
+ * It checks 100 entries, pauses 100 ms and repeats, change that with `batchSize` (`0` never pauses) and `batchDelay`.
  *
  * @returns How many entries were removed.
  */
-export function pruneCompressedCache({ olderThan }: { olderThan?: number } = {}): Promise<number> {
+export function pruneCompressedCache({ olderThan, ...batch }: CompressedCacheBatch & { olderThan?: number } = {}): Promise<number> {
   return olderThan === undefined
-    ? prune({ ...location(), rule: compressedCacheRule })
-    : prune({ ...location(), olderThan })
+    ? prune({
+        ...location(),
+        ...batch,
+        rule: compressedCacheRule,
+      })
+    : prune({
+        ...location(),
+        ...batch,
+        olderThan,
+      })
 }
