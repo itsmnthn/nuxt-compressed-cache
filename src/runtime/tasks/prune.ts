@@ -3,23 +3,27 @@ import { useCompressedCacheConfig } from '../config'
 import { pruneCompressedCache } from '../server-utils'
 
 /**
- * Reads `cleanup.olderThan`, which arrives as a string from an env override. `0` removes every entry on each run.
- * Unset (`undefined` or `''`) and invalid values prune by expiry, an invalid value also warns.
+ * Reads a number from the `cleanup` options, which arrives as a string from an env override.
+ * Unset (`undefined` or `''`) and invalid values use the default, an invalid value also warns.
  *
- * @returns Seconds, or `undefined` to prune by expiry.
+ * @returns The number, or `undefined` for the default.
  */
-export function parseOlderThan(value: unknown): number | undefined {
+export function parseCleanupNumber({ name, value }: { name: string, value: unknown }): number | undefined {
   if (value === undefined || value === '') {
     return undefined
   }
 
-  // a blank string would read as `0`, which removes everything, so only a written number counts
-  const seconds = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : Number.NaN
-  if (Number.isFinite(seconds) && seconds >= 0) {
-    return seconds
+  // a blank string would read as `0`, which for `olderThan` removes everything, so only a written number counts
+  const number = typeof value === 'number'
+    ? value
+    : typeof value === 'string' && value.trim()
+      ? Number(value)
+      : Number.NaN
+  if (Number.isFinite(number) && number >= 0) {
+    return number
   }
 
-  console.warn(`[compressed-cache] ignoring invalid cleanup.olderThan ${JSON.stringify(value)}, pruning by expiry instead`)
+  console.warn(`[compressed-cache] ignoring invalid cleanup.${name} ${JSON.stringify(value)}, using the default instead`)
   return undefined
 }
 
@@ -28,6 +32,14 @@ export default defineTask({
   meta: { name: 'compressed-cache:prune', description: 'Prune expired compressed cache entries' },
   async run() {
     const { cleanup } = useCompressedCacheConfig()
-    return { result: await pruneCompressedCache({ olderThan: parseOlderThan(cleanup ? cleanup.olderThan : undefined) }) }
+    const { olderThan, batchSize, batchDelay } = cleanup || {}
+
+    return {
+      result: await pruneCompressedCache({
+        olderThan: parseCleanupNumber({ name: 'olderThan', value: olderThan }),
+        batchSize: parseCleanupNumber({ name: 'batchSize', value: batchSize }),
+        batchDelay: parseCleanupNumber({ name: 'batchDelay', value: batchDelay }),
+      }),
+    }
   },
 })

@@ -62,8 +62,12 @@ pnpm add nuxt-compressed-cache
 export default defineNuxtConfig({
   modules: ['nuxt-compressed-cache'],
   routeRules: {
-    '/': { compressedCache: { maxAge: 60 * 60 } },
-    '/blog/**': { compressedCache: { maxAge: 60 * 60 * 24 } },
+    '/': {
+      compressedCache: { maxAge: 60 * 60 }
+    },
+    '/blog/**': {
+      compressedCache: { maxAge: 60 * 60 * 24 }
+    },
   },
 })
 ```
@@ -85,9 +89,13 @@ import { defineConfig } from 'nitro/config'
 import compressedCache from 'nuxt-compressed-cache/nitro'
 
 export default defineConfig({
-  modules: [compressedCache({ cleanup: true })],
+  modules: [
+    compressedCache({ cleanup: true })
+  ],
   routeRules: {
-    '/blog/**': { compressedCache: { maxAge: 60 * 60 * 24 } },
+    '/blog/**': {
+      compressedCache: { maxAge: 60 * 60 * 24 }
+    },
   },
 })
 ```
@@ -111,7 +119,9 @@ production, entries are lost on every restart. To use a dedicated persistent mou
 export default defineNuxtConfig({
   compressedCache: {
     // same shape as Nitro's `kv` option, the key is the mount name
-    kv: { pages: { driver: 'fs', base: './.data/pages' } },
+    kv: {
+      pages: { driver: 'fs', base: './.data/pages' }
+    },
   },
 })
 ```
@@ -150,8 +160,8 @@ export default defineNuxtConfig({
 ### Query params
 
 A request with a query param that is in neither `allowQuery` nor `stripQuery` skips the cache: no lookup and no
-store, so a search like `?q=` always renders fresh. The first request with each such param name logs which option to
-add it to. Stripped params are never stored because the rendered page can echo the query, in links or a canonical URL.
+store, so a search like `?q=` always renders fresh. Stripped params are never stored because the rendered page can
+echo the query, in links or a canonical URL.
 
 > [!IMPORTANT]
 > Migrating to 0.1.3: requests with unlisted query params used to get the stored copy, now they skip the cache.
@@ -170,7 +180,7 @@ add it to. Stripped params are never stored because the rendered page can echo t
 | `stripQuery` | `['utm_*', 'fbclid', 'gclid', 'ref']` | Query params every rule drops from the key (see [Query params](#query-params)). A list you set is added to these. |
 | `statusHeader` | `'x-cache'` | Header that reports `HIT`, `STALE` or `MISS`. `false` omits it. |
 | `invalidateOnBuild` | `true` | Tie entries to the build. After a deploy that keeps the storage, pages render again before they are sent, and payloads are kept per build (see [Payloads](#payloads)). |
-| `cleanup` | `false` | Enable Nitro's scheduled pruning task. `true` runs daily at 04:00 and removes expired entries (see [Server helpers](#server-helpers)). An object can override `schedule` (cron) and set `olderThan` (seconds) to remove by age instead, where `0` removes every entry on each run. An invalid `olderThan` logs a warning and falls back to expiry. |
+| `cleanup` | `false` | Enable Nitro's scheduled pruning task. `true` runs daily at 04:00 and removes expired entries (see [Server helpers](#server-helpers)). An object can override `schedule` (cron) and set `olderThan` (seconds) to remove by age instead, where `0` removes every entry on each run. It works in small batches, tuned with `batchSize` and `batchDelay`. An invalid number logs a warning and falls back to the default. |
 
 ## Server helpers
 
@@ -211,14 +221,22 @@ export default defineNuxtConfig({
       schedule: '0 */6 * * *',
       // remove by age instead of expiry
       olderThan: 7 * 24 * 60 * 60,
+      // check 50 entries, pause 250 ms, repeat
+      batchSize: 50,
+      batchDelay: 250,
     },
   },
 })
 ```
 
+Pruning is spread out so it doesn't compete with requests: by default it checks 100 entries, pauses 100 ms and
+repeats. Use a smaller `batchSize` or a longer `batchDelay` on a small server, or `batchSize: 0` to go through
+everything without pausing. `pruneCompressedCache` takes the same two options.
+
 Cleanup is disabled by default. When enabled, the module enables Nitro tasks, registers
 `compressed-cache:prune` and adds its schedule alongside existing tasks. It uses the configured storage and
-prefix, removing each pruned entry's metadata and compressed copies. Schedules use the server's timezone.
+prefix, removing each pruned entry's metadata and compressed copies. With the `fs` driver it reads one page at a
+time, so a large cache doesn't need much memory. Schedules use the server's timezone.
 
 The built-in task only prunes. For more control, such as clearing the cache when the disk is almost full,
 leave `cleanup` off and call `pruneCompressedCache` from your own task:

@@ -33,22 +33,48 @@ describe('module configuration', () => {
   })
 
   it('mounts `kv` under the given name, not through the deprecated `storage` option', async () => {
-    const options = await configure({ kv: { pages: { driver: 'fs', base: './.data/pages' } }, nitro: { kv: { other: { driver: 'memory' } } } })
+    const options = await configure({
+      kv: {
+        pages: { driver: 'fs', base: './.data/pages' },
+      },
+      nitro: {
+        kv: {
+          other: { driver: 'memory' },
+        },
+      },
+    })
 
-    expect(options.nitro.kv).toEqual({ other: { driver: 'memory' }, pages: { driver: 'fs', base: './.data/pages' } })
+    expect(options.nitro.kv).toEqual({
+      other: { driver: 'memory' },
+      pages: { driver: 'fs', base: './.data/pages' },
+    })
     expect(options.nitro.storage).toBeUndefined()
     expect(options.runtimeConfig.compressedCache).toMatchObject({ storage: 'pages' })
     expect(options.runtimeConfig.compressedCache).not.toHaveProperty('kv')
   })
 
   it('replaces a Nitro mount of the same name', async () => {
-    const options = await configure({ kv: { pages: { driver: 'fs', base: './.data/pages' } }, nitro: { kv: { pages: { driver: 'memory' } } } })
+    const options = await configure({
+      kv: {
+        pages: { driver: 'fs', base: './.data/pages' },
+      },
+      nitro: {
+        kv: {
+          pages: { driver: 'memory' },
+        },
+      },
+    })
 
-    expect(options.nitro.kv).toEqual({ pages: { driver: 'fs', base: './.data/pages' } })
+    expect(options.nitro.kv).toEqual({
+      pages: { driver: 'fs', base: './.data/pages' },
+    })
   })
 
   it('needs `storage` to pick between several `kv` mounts', async () => {
-    const kv = { pages: { driver: 'memory' }, other: { driver: 'memory' } } as const
+    const kv = {
+      pages: { driver: 'memory' },
+      other: { driver: 'memory' },
+    } as const
 
     await expect(configure({ kv })).rejects.toThrow('`storage` has to name the mount')
     await nuxt?.close()
@@ -58,14 +84,24 @@ describe('module configuration', () => {
   })
 
   it.each([
-    { encodings: ['br'] },
-    { encodings: ['gzip'] },
+    {
+      encodings: ['br'],
+    },
+    {
+      encodings: ['gzip'],
+    },
   ] as const)('stores only the chosen encodings: $encodings', async ({ encodings }) => {
-    const inline = await configure({ encodings: [...encodings] })
+    const inline = await configure({
+      encodings: [...encodings],
+    })
     expect((inline.runtimeConfig.compressedCache as { encodings: string[] }).encodings).toEqual(encodings)
     await nuxt?.close()
 
-    const configKey = await configure({ compressedCache: { encodings: [...encodings] } })
+    const configKey = await configure({
+      compressedCache: {
+        encodings: [...encodings],
+      },
+    })
     expect((configKey.runtimeConfig.compressedCache as { encodings: string[] }).encodings).toEqual(encodings)
   })
 
@@ -101,21 +137,29 @@ describe('module configuration', () => {
   })
 
   it('keeps the default schedule with a custom short retention', async () => {
-    const options = await configure({ cleanup: { olderThan: 1 } })
+    const options = await configure({
+      cleanup: { olderThan: 1, batchSize: 50, batchDelay: 0 },
+    })
 
     expect(options.nitro.scheduledTasks?.['0 4 * * *']).toEqual(['compressed-cache:prune'])
-    expect(options.runtimeConfig.compressedCache).toMatchObject({ cleanup: { olderThan: 1 } })
+    expect(options.runtimeConfig.compressedCache).toMatchObject({
+      cleanup: { olderThan: 1, batchSize: 50, batchDelay: 0 },
+    })
   })
 
   it.each([
     { scheduled: 'existing:task' },
-    { scheduled: ['existing:task', 'compressed-cache:prune'] },
+    {
+      scheduled: ['existing:task', 'compressed-cache:prune'],
+    },
   ])('preserves existing tasks at the cleanup schedule: $scheduled', async ({ scheduled }) => {
     const options = await configure({
       cleanup: { schedule: '* * * * *' },
       nitro: {
         experimental: { tasks: true },
-        tasks: { 'existing:task': { handler: '/existing-task.ts' } },
+        tasks: {
+          'existing:task': { handler: '/existing-task.ts' },
+        },
         scheduledTasks: { '* * * * *': scheduled, '0 * * * *': 'another:task' },
       },
     })
